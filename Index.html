@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Insight Ver 3.0 (Pro Full-Stack)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f0f0f;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --accent-color: #ff0000;
+            --blue-color: #3ea6ff;
+            --viral-gradient: linear-gradient(45deg, #ff0000, #ff8c00);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Roboto', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* Header & API Section */
+        .header { text-align: center; margin-bottom: 30px; }
+        .api-box { background: var(--card-bg); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #333; }
+        input, select, button {
+            background: #2a2a2a; border: 1px solid #444; color: white;
+            padding: 10px; border-radius: 4px; outline: none;
+        }
+        button { cursor: pointer; transition: 0.3s; font-weight: bold; }
+        button:hover { background: #333; }
+        .btn-search { background: var(--accent-color); border: none; padding: 10px 25px; }
+        .btn-search:hover { background: #cc0000; }
+
+        /* Filter Section */
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        /* Sorting Bar */
+        .sort-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #252525;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .sort-btn { background: #333; font-size: 13px; }
+        .sort-btn.active { background: var(--blue-color); }
+
+        /* Video List */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .video-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.2s;
+            position: relative;
+        }
+        .video-card:hover { transform: translateY(-5px); }
+        .thumbnail { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+        .content { padding: 15px; }
+        .video-title { 
+            font-size: 14px; font-weight: bold; margin-bottom: 8px;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .stats { font-size: 12px; color: #aaa; line-height: 1.6; }
+        .revenue { color: var(--blue-color); font-weight: bold; }
+
+        /* Viral Badge & Animation */
+        .viral-badge {
+            position: absolute; top: 10px; right: 10px;
+            padding: 5px 10px; border-radius: 20px; font-weight: bold; font-size: 12px;
+            background: var(--viral-gradient);
+            animation: burn 1.5s infinite alternate;
+            z-index: 2;
+        }
+        @keyframes burn {
+            from { box-shadow: 0 0 5px #ff0000; }
+            to { box-shadow: 0 0 20px #ff8c00, 0 0 10px #ff0000; }
+        }
+
+        .btn-copy {
+            width: 100%; margin-top: 10px; background: #444; font-size: 12px;
+        }
+
+        /* Loading Spinner */
+        #loader { display: none; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🚀 YouTube Native + High-End Insight <span style="color:var(--accent-color)">V3.0</span></h1>
+    </div>
+
+    <div class="api-box">
+        <input type="text" id="apiKey" placeholder="YouTube API Key를 입력하세요" style="width: 80%;">
+    </div>
+
+    <div class="filter-grid">
+        <div>
+            <label>정렬 기준 (Native)</label><br>
+            <select id="apiOrder" style="width:100%">
+                <option value="relevance">관련성</option>
+                <option value="viewCount">조회수순</option>
+                <option value="date">최신순</option>
+                <option value="rating">평점순</option>
+            </select>
+        </div>
+        <div>
+            <label>업로드 날짜</label><br>
+            <select id="apiDate" style="width:100%">
+                <option value="all">전체</option>
+                <option value="hour">지난 1시간</option>
+                <option value="today">오늘 (24시간)</option>
+                <option value="week">이번 주</option>
+                <option value="month">이번 달</option>
+                <option value="year">올해</option>
+            </select>
+        </div>
+        <div>
+            <label>영상 길이</label><br>
+            <select id="apiDuration" style="width:100%">
+                <option value="any">전체</option>
+                <option value="short">4분 미만</option>
+                <option value="medium">4분 ~ 20분</option>
+                <option value="long">20분 초과</option>
+            </select>
+        </div>
+        <div>
+            <label>콘텐츠 타입</label><br>
+            <select id="apiType" style="width:100%">
+                <option value="video">전체 영상</option>
+                <option value="shortVideo">Shorts (예상)</option>
+            </select>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-bottom: 30px;">
+        <input type="text" id="keyword" placeholder="검색어를 입력하세요..." style="flex: 1;">
+        <button class="btn-search" onclick="deepSearch()">DEEP SEARCH (200개 분석)</button>
+    </div>
+
+    <div id="loader"><i class="fas fa-spinner fa-spin"></i> 데이터를 분석 중입니다...</div>
+
+    <div class="sort-bar" id="sortBar" style="display: none;">
+        <span>결과 내 정렬:</span>
+        <button class="sort-btn" onclick="clientSort('viewCount')">조회수순</button>
+        <button class="sort-btn" onclick="clientSort('subscriberCount')">구독자순</button>
+        <button class="sort-btn" onclick="clientSort('viralScore')">떡상지수순</button>
+        <button class="sort-btn" onclick="clientSort('publishedAt')">최신순</button>
+        <button class="sort-btn" id="toggleDir" onclick="toggleDirection()">내림차순 ↓</button>
+    </div>
+
+    <div class="video-grid" id="videoGrid"></div>
+</div>
+
+<script>
+    let masterData = [];
+    let sortDirection = -1; // -1: DESC, 1: ASC
+
+    async function deepSearch() {
+        const apiKey = document.getElementById('apiKey').value;
+        const keyword = document.getElementById('keyword').value;
+        if(!apiKey || !keyword) return alert("API Key와 검색어를 입력해주세요.");
+
+        document.getElementById('loader').style.display = 'block';
+        document.getElementById('videoGrid').innerHTML = '';
+        masterData = [];
+
+        const order = document.getElementById('apiOrder').value;
+        const duration = document.getElementById('apiDuration').value;
+        const publishedAfter = getPublishedAfter(document.getElementById('apiDate').value);
+        
+        try {
+            let pageToken = '';
+            for(let i=0; i<4; i++) { // 50개씩 4번 = 최대 200개
+                const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=50&q=${encodeURIComponent(keyword)}&type=video&order=${order}${duration !== 'any' ? '&videoDuration='+duration : ''}${publishedAfter ? '&publishedAfter='+publishedAfter : ''}&key=${apiKey}&pageToken=${pageToken}`;
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if(!data.items || data.items.length === 0) break;
+
+                const videoIds = data.items.map(item => item.id.videoId).join(',');
+                const detailData = await getVideoDetails(videoIds, apiKey);
+                
+                masterData.push(...detailData);
+                pageToken = data.nextPageToken;
+                if(!pageToken) break;
+            }
+
+            renderVideos(masterData);
+            document.getElementById('sortBar').style.display = 'flex';
+        } catch (error) {
+            console.error(error);
+            alert("에러가 발생했습니다. API 키를 확인하세요.");
+        }
+        document.getElementById('loader').style.display = 'none';
+    }
+
+    async function getVideoDetails(videoIds, apiKey) {
+        const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${apiKey}`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        const results = await Promise.all(data.items.map(async (v) => {
+            const channelStats = await getChannelStats(v.snippet.channelId, apiKey);
+            const viewCount = parseInt(v.statistics.viewCount) || 0;
+            const subCount = parseInt(channelStats.subscriberCount) || 1;
+            const viralScore = ((viewCount / subCount) * 100).toFixed(1);
+            
+            // 수익 계산 로직 (조회수 1회당 약 $0.001~$0.004 가중치 적용)
+            const estimatedRevenue = (viewCount * 0.002).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+            return {
+                id: v.id,
+                title: v.snippet.title,
+                thumbnail: v.snippet.thumbnails.high.url,
+                viewCount: viewCount,
+                subscriberCount: subCount,
+                viralScore: parseFloat(viralScore),
+                publishedAt: v.snippet.publishedAt,
+                revenue: estimatedRevenue,
+                channelTitle: v.snippet.channelTitle
+            };
+        }));
+        return results;
+    }
+
+    async function getChannelStats(channelId, apiKey) {
+        const url = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelId}&key=${apiKey}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        return data.items[0].statistics;
+    }
+
+    function getPublishedAfter(val) {
+        if(val === 'all') return null;
+        const now = new Date();
+        if(val === 'hour') now.setHours(now.getHours() - 1);
+        if(val === 'today') now.setHours(now.getHours() - 24);
+        if(val === 'week') now.setDate(now.getDate() - 7);
+        if(val === 'month') now.setMonth(now.getMonth() - 1);
+        if(val === 'year') now.setFullYear(now.getFullYear() - 1);
+        return now.toISOString(); // RFC 3339
+    }
+
+    function renderVideos(data) {
+        const grid = document.getElementById('videoGrid');
+        grid.innerHTML = data.map(v => {
+            const dateLabel = new Date(v.publishedAt).toLocaleDateString();
+            const timeAgo = getTimeAgo(v.publishedAt);
+            const isViral = v.viralScore >= 10000; // 100배 이상
+
+            return `
+                <div class="video-card">
+                    ${isViral ? `<div class="viral-badge">🔥 V-SCORE ${v.viralScore}%</div>` : ''}
+                    <img src="${v.thumbnail}" class="thumbnail" onclick="window.open('https://www.youtube.com/watch?v=${v.id}', '_blank')">
+                    <div class="content">
+                        <div class="video-title">${v.title}</div>
+                        <div class="stats">
+                            <i class="fas fa-user"></i> ${v.channelTitle} (구독자: ${v.subscriberCount.toLocaleString()})<br>
+                            <i class="fas fa-eye"></i> ${v.viewCount.toLocaleString()} 
+                            <span class="revenue"> | <i class="fas fa-dollar-sign"></i> ${v.revenue}</span><br>
+                            <i class="fas fa-chart-line"></i> 떡상지수: ${v.viralScore}%<br>
+                            <i class="fas fa-calendar-alt"></i> ${dateLabel} (${timeAgo})
+                        </div>
+                        <button class="btn-copy" onclick="copyAIPrompt('${v.title}')">📝 AI 기획안 복사</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function getTimeAgo(date) {
+        const start = new Date(date);
+        const end = new Date();
+        const diff = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+        return diff === 0 ? '오늘 업로드' : `${diff}일 전`;
+    }
+
+    function clientSort(key) {
+        masterData.sort((a, b) => {
+            if(key === 'publishedAt') return (new Date(a[key]) - new Date(b[key])) * sortDirection;
+            return (a[key] - b[key]) * sortDirection;
+        });
+        renderVideos(masterData);
+    }
+
+    function toggleDirection() {
+        sortDirection *= -1;
+        document.getElementById('toggleDir').innerText = sortDirection === -1 ? "내림차순 ↓" : "오름차순 ↑";
+    }
+
+    function copyAIPrompt(title) {
+        const prompt = `[AI 영상 기획안 요청]\n주제: ${title}\n위 영상의 떡상 요인을 분석하고, 동일한 주제로 더 높은 조회수를 낼 수 있는 제목 5개와 대본 개요를 작성해줘.`;
+        navigator.clipboard.writeText(prompt);
+        alert("기획안 프롬프트가 복사되었습니다!");
+    }
+</script>
+
+</body>
+</html>
